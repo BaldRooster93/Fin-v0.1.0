@@ -1,14 +1,14 @@
-<html lang="en-us"><script src="https://pygame-web.github.io/cdn/0.9.3/pythons.js" type=module id="site" data-python="python3.12" data-LINES=42 data-COLUMNS=132 data-os="vtx,snd,gui" async defer>#<!--
+<html lang="en-us"><script src="https://pygame-web.github.io/cdn/0.9.3/pythons.js" type=module id="site" data-python="python3.13" data-LINES=42 data-COLUMNS=132 data-os="vtx,snd,gui" async defer>#<!--
 
 print("""
-Loading fin_v0.2.1_web_protected from fin_v0.2.1_web_protected.apk
+Loading fin_v0.1.0_web_protected from fin_v0.1.0_web_protected.apk
     Pygbag Version : 0.9.3
     Template Version : 0.9.3
-    Python  : 3.12
+    Python  : 3.13
     CDN URL : https://pygame-web.github.io/cdn/0.9.3/
     Screen  : 360x640
-    Title   : fin_v0.2.1_web_protected
-    Folder  : fin_v0.2.1_web_protected
+    Title   : fin_v0.1.0_web_protected
+    Folder  : fin_v0.1.0_web_protected
     Authors : pgw
     SPDX-License-Identifier: cookiecutter.spdx
 
@@ -21,7 +21,11 @@ import json
 from pathlib import Path
 
 # do not rename
+def fin_log(message):
+    platform.console.log("[FIN] " + str(message))
+
 async def custom_site():
+    fin_log("Python startup: " + sys.version)
     import embed
     platform.document.body.style.background = "#7f7f7f"
 
@@ -29,35 +33,39 @@ async def custom_site():
     platform.window.canvas.style.visibility = "visible"
 
 
-    bundle = "fin_v0.2.1_web_protected"
+    bundle = "fin_v0.1.0_web_protected"
 
     # the C or js loader could do that but be explicit.
-    appdir = Path(f"/data/data/{bundle}") # /data/data/fin_v0.2.1_web_protected
+    appdir = Path(f"/data/data/{bundle}") # /data/data/fin_v0.1.0_web_protected
     appdir.mkdir()
 
 
     # unpack filesystem from compressed archive into work dir
     if platform.window.location.host.find('.itch.zone')>0:
         import zipfile
-        async with platform.fopen("fin_v0.2.1_web_protected.apk", "rb") as archive:
+        async with platform.fopen("fin_v0.1.0_web_protected.apk", "rb") as archive:
             with zipfile.ZipFile(archive) as zip_ref:
                 zip_ref.extractall(appdir.as_posix())
     else:
         import tarfile
-        async with platform.fopen("fin_v0.2.1_web_protected.tar.gz", "rb") as archive:
+        async with platform.fopen("fin_v0.1.0_web_protected.tar.gz", "rb") as archive:
             tar = tarfile.open(fileobj=archive, mode="r:gz")
             tar.extractall(path=appdir.as_posix(), filter='tar')
             tar.close()
 
+    fin_log("Archive extracted")
     # preloader will change to work dir and prepend it to sys.path
     platform.run_main(PyConfig, loaderhome= appdir / "assets", loadermain=None)
 
 
     # wait preloading complete : that includes images and wasm compilation of bundled modules
+    fin_log("Waiting for preloader; counter=" + str(embed.counter()))
     while embed.counter()<0:
         await asyncio.sleep(.1)
 
+    fin_log("Preloader ready")
     main = appdir / "assets" / "main.py"
+    fin_log("Launcher exists: " + str(main.is_file()))
 
     # TODO: test for window.webkitAudioContext and block aio loop until gesture if accessing media manager play
     # before a gesture is recorded ( touch or click )
@@ -88,7 +96,30 @@ async def custom_site():
     def ui_callback(pkg):
         platform.window.infobox.innerText = f"installing {pkg}"
 
-    await shell.source(main, callback=ui_callback)
+    import os
+    import importlib.util
+    os.chdir(str(main.parent))
+    sys.path.insert(0, str(main.parent))
+
+    fin_log("Runtime bytecode magic: " + importlib.util.MAGIC_NUMBER.hex())
+    fin_log("Importing pygame")
+    import pygame
+    fin_log("pygame ready: " + pygame.version.ver)
+
+    import _bin_loader
+    _bin_loader.install()
+    fin_log("Protected loader installed")
+
+    from _fin_entry import main as fin_main
+    fin_log("Protected entry imported")
+
+    platform.window.infobox.style.display = "none"
+    platform.window.config.gui_divider = 1
+    platform.window.window_resize()
+
+    fin_log("Starting Fin game loop")
+    await fin_main()
+    fin_log("Fin game loop exited")
 
     # if you don't reach that step
     # your main.py has an infinite sync loop somewhere !
@@ -100,7 +131,17 @@ async def custom_site():
 
     shell.interactive()
 
-asyncio.run( custom_site() )
+async def fin_start():
+    try:
+        await custom_site()
+    except Exception:
+        import traceback
+        message = traceback.format_exc()
+        fin_log(message)
+        platform.window.infobox.innerText = message
+        platform.window.infobox.style.display = "block"
+
+asyncio.run(fin_start())
 
 
 
@@ -149,14 +190,14 @@ config = {
     user_canvas : 0,
     user_canvas_managed : 0,
     gui_divider : 2,
-    ume_block : 1,
+    ume_block : 0,
     can_close : 0,
-    archive : "fin_v0.2.1_web_protected",
+    archive : "fin_v0.1.0_web_protected",
     gui_debug : 2,
     cdn : "https://pygame-web.github.io/cdn/0.9.3/",
     autorun : 0,
-    PYBUILD : "3.12",
-    fb_ar   :  1.77,
+    PYBUILD : "3.13",
+    fb_ar   :  0.5625,
     fb_width : "360",
     fb_height : "640"
 }
@@ -178,7 +219,7 @@ function show_infobox() {
 
 </script>
 
-    <title>fin_v0.2.1_web_protected</title>
+    <title>fin_v0.1.0_web_protected</title>
     <meta charset="UTF-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     
@@ -286,15 +327,17 @@ function show_infobox() {
 
     <script src="https://pygame-web.github.io/cdn/0.9.3//browserfs.min.js"></script>
 
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 
-<!-- FIN_ADAPTIVE_START -->
-<style>
+
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style id="fin-adaptive-screen">
 html, body {
-    margin: 0 !important;
-    padding: 0 !important;
     width: 100%;
     height: 100%;
+    margin: 0 !important;
+    padding: 0 !important;
     overflow: hidden !important;
     background: #000 !important;
     overscroll-behavior: none;
@@ -302,91 +345,25 @@ html, body {
 
 #canvas {
     position: fixed !important;
-    top: 50% !important;
     left: 50% !important;
+    top: 50% !important;
+    right: auto !important;
+    bottom: auto !important;
     transform: translate(-50%, -50%) !important;
     margin: 0 !important;
     padding: 0 !important;
     border: 0 !important;
-    max-width: none !important;
-    max-height: none !important;
+
+    width: min(100vw, 56.25vh) !important;
+    height: min(100vh, 177.777778vw) !important;
+
+    width: min(100vw, 56.25dvh) !important;
+    height: min(100dvh, 177.777778vw) !important;
+
     image-rendering: pixelated;
     touch-action: none;
-    user-select: none;
-    -webkit-user-select: none;
 }
 </style>
-
-<script>
-(function () {
-    const GAME_WIDTH = 360;
-    const GAME_HEIGHT = 640;
-
-    function resizeGame() {
-        const canvas = document.getElementById("canvas");
-
-        if (!canvas) return;
-
-        const viewport = window.visualViewport;
-        const width = viewport
-            ? viewport.width
-            : window.innerWidth;
-
-        const height = viewport
-            ? viewport.height
-            : window.innerHeight;
-
-        const scale = Math.min(
-            width / GAME_WIDTH,
-            height / GAME_HEIGHT
-        );
-
-        const displayWidth = Math.floor(GAME_WIDTH * scale);
-        const displayHeight = Math.floor(GAME_HEIGHT * scale);
-
-        canvas.style.setProperty(
-            "width", displayWidth + "px", "important"
-        );
-
-        canvas.style.setProperty(
-            "height", displayHeight + "px", "important"
-        );
-    }
-
-    window.addEventListener("resize", resizeGame);
-    window.addEventListener("orientationchange", resizeGame);
-    window.addEventListener("load", resizeGame);
-
-    if (window.visualViewport) {
-        window.visualViewport.addEventListener(
-            "resize", resizeGame
-        );
-    }
-
-    const observer = new MutationObserver(resizeGame);
-
-    function initialize() {
-        resizeGame();
-
-        observer.observe(document.body, {
-            childList: true,
-            subtree: true
-        });
-
-        setInterval(resizeGame, 500);
-    }
-
-    if (document.readyState === "loading") {
-        document.addEventListener(
-            "DOMContentLoaded", initialize
-        );
-    } else {
-        initialize();
-    }
-})();
-</script>
-<!-- FIN_ADAPTIVE_END -->
-
 </head>
 
 <body>
@@ -421,10 +398,10 @@ height="640px"
 
         <div id="system" hidden>
             <div class="button-container">
-                <button id="aiostop" disabled>AIO ⏏︎</button>
-                <button id="aiopaused_true" disabled>AIO ■</button>
-                <button id="aiopaused_false" disabled>AIO ▶</button>
-                <button id="pygame_mixer_music_pause" disabled>Music ■</button>
+                <button id="aiostop" disabled>AIO Ã¢ÂÂÃ¯Â¸Å½</button>
+                <button id="aiopaused_true" disabled>AIO Ã¢â€“Â </button>
+                <button id="aiopaused_false" disabled>AIO Ã¢â€“Â¶</button>
+                <button id="pygame_mixer_music_pause" disabled>Music Ã¢â€“Â </button>
             </div>
 
             <div class="button-container">
